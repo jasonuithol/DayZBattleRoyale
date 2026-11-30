@@ -7,7 +7,7 @@
 //          same plain kit, and put on the plane.
 //   GAME   the plane crosses the map on a straight route (drawn on the map); F
 //          jumps, and anyone still on board is dropped at the end of the route. They come
-//          down on a parachute (BR_Chute.c). Meanwhile the circle sits still, then shrinks
+//          down on a parachute (the Parachutes mod). Meanwhile the circle sits still, then shrinks
 //          onto the next one, phase by phase (both drawn on the map). Outside it the screen
 //          turns blue and health drains. Supply drops come down inside the next circle. A
 //          player who dies (or leaves) is out, and respawns in the lobby. The last one
@@ -370,6 +370,9 @@ class BR_Round
 		if (m_LobbyReset.Find(id, done) && done == player)
 			return;
 		BR_Loot.Kit(player);
+		// no parachute dives off the lobby's edge, or while held above a player to watch them
+		// (with Parachutes' manualDiving off, everyone has one); back on at the plane's door
+		player.PC_AllowDiving(false);
 		m_LobbyReset.Set(id, player);
 		Print("[BattleDayZ] " + player.GetIdentity().GetName() + " reset in the lobby (" + BR_Loot.Carried(player) + " things on them)");
 		// knocked out (or joined) while a round is on: straight to watching it
@@ -1123,13 +1126,14 @@ class BR_Round
 			Print("[BattleDayZ] " + player.GetIdentity().GetName() + " had only " + carried + " things on them at the door: kitted again");
 			BR_Loot.Kit(player);
 		}
-		player.BR_StartChute(); // also no damage until just after landing
+		player.PC_AllowDiving(true);
+		player.PC_StartChute(); // also no damage until just after landing, and a parachute on their back to keep
 		player.SetPosition(pos);
-		Print("[BattleDayZ] " + player.GetIdentity().GetName() + " jumped at " + pos + ", " + BR_ChuteCommand.HeightAboveGround(pos) + " m above the ground");
+		Print("[BattleDayZ] " + player.GetIdentity().GetName() + " jumped at " + pos + ", " + PC_ChuteCommand.HeightAboveGround(pos) + " m above the ground");
 	}
 
-	// F: in the lobby, ready to start; out of the round, watch it (the next player); out of the
-	// plane; or (falling) open the chute
+	// F: in the lobby, ready to start; out of the round, watch it (the next player); or out of
+	// the plane (in free fall it opens the chute: the Parachutes mod's own)
 	void OnJump(PlayerIdentity sender, vector seenPlane)
 	{
 		if (m_Phase == BR_Phase.GAME && sender && !m_Alive.Contains(sender.GetId()) && !m_InPlane.Contains(sender.GetId()))
@@ -1153,13 +1157,6 @@ class BR_Round
 			if (m_Boarding)
 				return; // not until it takes off
 			Jump(player, seenPlane);
-			return;
-		}
-		if (m_Alive.Find(sender.GetId(), player) && player)
-		{
-			Print("[BattleDayZ] " + sender.GetName() + " pressed F, " + BR_ChuteCommand.HeightAboveGround(player.GetPosition()) + " m above the ground, chuting " + player.BR_IsChuting() + ", command " + player.GetCommand_Script());
-			if (player.BR_IsChuting())
-				player.BR_OpenChute();
 		}
 	}
 
@@ -1231,7 +1228,7 @@ class BR_Round
 			for (int a = 0; a < m_Alive.Count() && perHit > 0; a++) // circleDamage 0: no cuts at all
 			{
 				PlayerBase p = m_Alive.GetElement(a);
-				if (InPlane(p) || m_WholeMap || p.BR_IsChuting())
+				if (InPlane(p) || m_WholeMap || p.PC_IsChuting())
 					continue;
 				if (BR_Loot.Distance2D(p.GetPosition(), m_Center) > m_Radius)
 					StormCut(p, perHit);
@@ -1888,11 +1885,17 @@ class BR_Round
 		float shortestLife = 1000000;
 		int shortLived = 0;
 		string shortTypes = "";
+		int parachutes = 0;
+		int bags = 0;
 		foreach (Object put : m_Spawned)
 		{
 			ItemBase loot = ItemBase.Cast(put);
 			if (!loot || loot.GetHierarchyParent())
 				continue;
+			if (loot.IsKindOf(PlayerBase.PC_PARACHUTE))
+				parachutes++;
+			else if (loot.IsKindOf("Clothing") && loot.GetInventory().HasInventorySlot(InventorySlots.BACK))
+				bags++;
 			shortestLife = Math.Min(shortestLife, loot.GetLifetime());
 			if (loot.GetLifetime() < BR_Loot.LOOT_LIFETIME)
 			{
@@ -1901,6 +1904,7 @@ class BR_Round
 					shortTypes += " " + loot.GetType() + ":" + loot.GetLifetime();
 			}
 		}
+		Print("[BRTest] loot backpacks: " + parachutes + " parachutes, " + bags + " other backpacks (about 1 in " + BR_Loot.PARACHUTE_IN + " a parachute expected, none with manualDiving off: it's " + PC_Settings.Get().manualDiving + ")");
 		Print("[BRTest] loot lifetime: " + shortLived + " items lying out with less than " + BR_Loot.LOOT_LIFETIME + " s (0 expected), the shortest " + shortestLife + " s:" + shortTypes);
 
 		// what the piles came out as, roughly: guns with a magazine in them
@@ -1965,10 +1969,12 @@ class BR_Round
 			vector up = m_TestBody.GetPosition() + "0 50 0";
 			m_TestBody.SetAllowDamage(true);
 			if (!TestSkips("chute"))
-				m_TestBody.BR_StartChute();
+				m_TestBody.PC_StartChute();
 			m_TestBody.SetPosition(up);
-			Print("[BRTest] chute: jumped at " + BR_ChuteCommand.HeightAboveGround(m_TestBody.GetPosition()) + " m above the ground");
+			Print("[BRTest] chute: jumped at " + PC_ChuteCommand.HeightAboveGround(m_TestBody.GetPosition()) + " m above the ground");
 		}
+		if (!TestSkips("dive"))
+			SelfTestDive();
 		if (!TestSkips("drop"))
 			Print("[BRTest] supply drop sent: " + BR_Loot.SupplyDrop(m_NextCenter));
 		// a plane takes over a minute to drop, longer than the test: put a crate down directly
@@ -2496,6 +2502,7 @@ class BR_Round
 	void SelfTestFinish()
 	{
 		SelfTestKitCheck();
+		SelfTestDiveCheck();
 		if (m_SkyOld)
 			Print("[BRTest] sky lobby change: " + m_SkyOld.StillThere() + " of " + m_SkyOld.m_Built.Count() + " pieces of " + m_SkyOld.m_Title + " left on the server");
 		if (!TestSkips("lobbies"))
@@ -2522,12 +2529,57 @@ class BR_Round
 		Cleanup();
 	}
 
+	// Diving (the Parachutes mod): two characters dropped from 40 m, one wearing a parachute.
+	// It should open straight away (below 150 m) and land them unhurt; the other falls as
+	// vanilla does, and its fall damage kills. (With manualDiving off both would dive.)
+	protected PlayerBase m_TestDiver;
+	protected PlayerBase m_TestFaller;
+
+	void SelfTestDive()
+	{
+		// made up there (one made on the ground and moved up stays hanging in the air)
+		vector spot = GroundSpot() + "0 40 0";
+		m_TestDiver = PlayerBase.Cast(GetGame().CreateObject("SurvivorM_Mirek", spot, false, true));
+		m_TestFaller = PlayerBase.Cast(GetGame().CreateObject("SurvivorM_Mirek", spot + "20 0 0", false, true));
+		if (!m_TestDiver || !m_TestFaller)
+		{
+			Print("[BRTest] dive: couldn't make the two characters");
+			return;
+		}
+		m_Spawned.Insert(m_TestDiver);
+		m_Spawned.Insert(m_TestFaller);
+		m_TestDiver.GetInventory().CreateAttachment("PC_ParachutePack");
+		Print("[BRTest] dive: two dropped from 40 m, one wearing a parachute (" + m_TestDiver.PC_WearsParachute() + "), manual diving " + PC_Settings.Get().manualDiving + ", dives from " + PC_Settings.Get().diveHeight + " m");
+		GetGame().GetCallQueue(CALL_CATEGORY_GAMEPLAY).CallLater(SelfTestDiving, 2000, false);
+	}
+
+	void SelfTestDiving()
+	{
+		if (!m_TestDiver || !m_TestFaller)
+			return;
+		// with manualDiving off everyone has an invisible parachute, so the other dives too
+		string expected = "true, false, false";
+		if (!PC_Settings.Get().manualDiving)
+			expected = "true, false, true";
+		Print("[BRTest] dive: 2 s later, with a parachute chuting " + m_TestDiver.PC_IsChuting() + " (in free fall " + m_TestDiver.PC_InFreeFall() + ") " + PC_ChuteCommand.HeightAboveGround(m_TestDiver.GetPosition()) + " m up; without, chuting " + m_TestFaller.PC_IsChuting() + " " + PC_ChuteCommand.HeightAboveGround(m_TestFaller.GetPosition()) + " m up (" + expected + " expected)");
+	}
+
+	void SelfTestDiveCheck()
+	{
+		if (!m_TestDiver || !m_TestFaller)
+			return;
+		string expected = "on the ground, alive at full health and wearing it; the other dead";
+		if (!PC_Settings.Get().manualDiving)
+			expected = "on the ground, alive at full health and wearing it; the other too, its pack for show gone";
+		Print("[BRTest] dive: with a parachute " + PC_ChuteCommand.HeightAboveGround(m_TestDiver.GetPosition()) + " m up, chuting " + m_TestDiver.PC_IsChuting() + ", alive " + m_TestDiver.IsAlive() + ", health " + m_TestDiver.GetHealth("", "") + ", still wearing it " + m_TestDiver.PC_WearsParachute() + "; without, alive " + m_TestFaller.IsAlive() + ", health " + m_TestFaller.GetHealth("", "") + ", wearing one " + m_TestFaller.PC_WearsParachute() + " (" + expected + " expected)");
+	}
+
 	// deletion happens at the end of the frame, so look a moment later
 	void SelfTestKitCheck()
 	{
 		if (!m_TestBody)
 			return;
-		Print("[BRTest] chute: now " + BR_ChuteCommand.HeightAboveGround(m_TestBody.GetPosition()) + " m above the ground, still chuting " + m_TestBody.BR_IsChuting() + ", command " + m_TestBody.GetCommand_Script() + ", alive " + m_TestBody.IsAlive() + ", health " + m_TestBody.GetHealth("", ""));
+		Print("[BRTest] chute: now " + PC_ChuteCommand.HeightAboveGround(m_TestBody.GetPosition()) + " m above the ground, still chuting " + m_TestBody.PC_IsChuting() + ", command " + m_TestBody.GetCommand_Script() + ", alive " + m_TestBody.IsAlive() + ", health " + m_TestBody.GetHealth("", ""));
 		array<EntityAI> carried = new array<EntityAI>();
 		m_TestBody.GetInventory().EnumerateInventory(InventoryTraversalType.PREORDER, carried);
 		string belt = "no belt";
@@ -2538,7 +2590,10 @@ class BR_Round
 			for (int a = 0; a < worn.GetInventory().AttachmentCount(); a++)
 				belt += " " + worn.GetInventory().GetAttachmentFromIndex(a).GetType();
 		}
-		Print("[BRTest] kit: " + m_TestBody.GetInventory().AttachmentCount() + " worn, " + (carried.Count() - 1) + " items in all (7 expected), " + belt + ", in hands: " + m_TestBody.GetHumanInventory().GetEntityInHands() + ", health " + m_TestBody.GetHealth("", ""));
+		int expected = 7;
+		if (PC_Settings.Get().manualDiving && !TestSkips("chute"))
+			expected = 8; // and the jump's parachute, theirs to keep
+		Print("[BRTest] kit: " + m_TestBody.GetInventory().AttachmentCount() + " worn, " + (carried.Count() - 1) + " items in all (" + expected + " expected), " + belt + ", in hands: " + m_TestBody.GetHumanInventory().GetEntityInHands() + ", health " + m_TestBody.GetHealth("", ""));
 	}
 
 	void SelfTestGone()

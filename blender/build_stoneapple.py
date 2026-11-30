@@ -15,7 +15,7 @@ The shape is a turned profile: wider above the middle than below, a dimple at th
 the stem and a smaller one underneath, and five faint lobes round it; then a stem, leaning a
 little. The game's limestone (the old railway bridge's) tiles over it, with
 stoneapple.rvmat for its normal map.
-model.cfg's class stoneapple is written by build_parachute.py (the file is shared).
+model.cfg (BattleDayZ/data/model.cfg, kept by hand) has its class stoneapple.
 """
 
 import math

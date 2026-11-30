@@ -1,6 +1,7 @@
 // Client: the two HUD lines at the top of the screen, the storm outside the circle (a vanilla
 // gas zone's effects on the player, and a wall of its gas along the nearby edge so it can be
-// seen coming), and F (out of the plane, then open the chute). The view and object distances are capped by
+// seen coming), and F (ready in the lobby, out of the plane; in free fall it's the Parachutes
+// mod's, opening the chute). The view and object distances are capped by
 // FlyingWithoutCTD while on a battle royale server.
 //
 // On the plane the player watches from the plane's camera mode (BR_PlaneCamera.c) while the
@@ -49,31 +50,9 @@ modded class MissionGameplay
 		super.OnMissionFinish();
 	}
 
-	// Measuring (BR_ChuteCommand.s_Measure, for tools/solve_arms.py): the fingers of the fists, raised a second in the lobby
-	protected float m_BR_RaisedFor;
-	protected bool m_BR_FistLogged;
-	protected void BR_MeasureFist(float dt)
-	{
-		if (!BR_ChuteCommand.s_Measure || m_BR_FistLogged)
-			return;
-		PlayerBase player = PlayerBase.Cast(GetGame().GetPlayer());
-		if (!player || !player.IsRaised() || player.BR_IsChuting())
-		{
-			m_BR_RaisedFor = 0;
-			return;
-		}
-		m_BR_RaisedFor += dt;
-		if (m_BR_RaisedFor >= 1)
-		{
-			m_BR_FistLogged = true;
-			BR_ChuteCommand.LogBones("fist", player, BR_ChuteCommand.s_FingerBones);
-		}
-	}
-
 	override void OnUpdate(float timeslice)
 	{
 		super.OnUpdate(timeslice);
-		BR_MeasureFist(timeslice);
 		BR_ClientLobby.Update();
 		BR_PlaneSound.Update();
 		BR_UpdateHud();
@@ -179,7 +158,7 @@ modded class MissionGameplay
 		BR_State state = BR_Client.s_State;
 		if (!player || !state || state.phase != BR_Phase.GAME)
 			return;
-		Print("[BattleDayZ] heartbeat: " + BR_ChuteCommand.HeightAboveGround(player.GetPosition()) + " m up, chuting " + player.BR_IsChuting() + ", command " + player.GetCommand_Script());
+		Print("[BattleDayZ] heartbeat: " + PC_ChuteCommand.HeightAboveGround(player.GetPosition()) + " m up, chuting " + player.PC_IsChuting() + ", command " + player.GetCommand_Script());
 	}
 
 	protected void BR_UpdateHud()
@@ -223,14 +202,13 @@ modded class MissionGameplay
 			BR_Wall(state, player.GetPosition());
 		else
 			BR_Wall(null, vector.Zero);
-		if (player && player.IsAlive() && player.BR_IsChuting())
-			BR_Steer.Update();
-		bool falling = player && player.IsAlive() && player.BR_InFreeFall();
+		bool falling = player && player.IsAlive() && player.PC_InFreeFall();
 		if (falling)
 			subtitle = "Press F to open your parachute";
-		else if (player && player.IsAlive() && player.BR_IsChuting())
+		else if (player && player.IsAlive() && player.PC_IsChuting())
 			subtitle = "Parachute open: steer with the movement keys";
-		BR_JumpKey(state, falling);
+		if (!(player && player.IsAlive() && player.PC_IsChuting()))
+			BR_JumpKey(state);
 
 		// the view from the plane until this player's character has actually been moved out to
 		// it (not straight back to a character still standing in the lobby, kilometres away)
@@ -283,17 +261,17 @@ modded class MissionGameplay
 	}
 
 	// F in the lobby says ready to start (or, out of a round under way, watches the next player
-	// in it), F on the plane jumps, F in free fall opens the chute
-	// (not while typing in chat or in a menu); at most once a second while the server catches up. KeyState remembers a press
-	// until it's cleared, so it's cleared every time it's read.
-	protected void BR_JumpKey(BR_State state, bool falling)
+	// in it), F on the plane jumps (not while typing in chat or in a menu); at most once a second
+	// while the server catches up. KeyState remembers a press until it's cleared, so it's cleared
+	// every time it's read. Not read during the jump: F then opens the chute (the Parachutes mod).
+	protected void BR_JumpKey(BR_State state)
 	{
 		bool pressed = KeyState(KeyCode.KC_F) != 0;
 		if (pressed)
 			ClearKey(KeyCode.KC_F);
 		bool lobby = state.phase == BR_Phase.LOBBY && !state.inRound;
 		bool watch = state.phase == BR_Phase.GAME && !state.inRound && !state.inPlane;
-		if (!pressed || !(state.inPlane || falling || lobby || watch) || GetGame().GetUIManager().GetMenu())
+		if (!pressed || !(state.inPlane || lobby || watch) || GetGame().GetUIManager().GetMenu())
 			return;
 		// F is the game's own interact key too: in the lobby, picking up an apple or opening a
 		// door isn't saying you're ready
@@ -303,7 +281,7 @@ modded class MissionGameplay
 		if (now - m_BR_JumpAsked < 1)
 			return;
 		m_BR_JumpAsked = now;
-		Print("[BattleDayZ] F: in the lobby " + lobby + ", in the plane " + state.inPlane + ", falling " + falling);
+		Print("[BattleDayZ] F: in the lobby " + lobby + ", in the plane " + state.inPlane);
 		BR_Client.RequestJump(BR_SeenPlane());
 	}
 

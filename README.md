@@ -66,34 +66,14 @@ what comes later.
      character waits in the lobby meanwhile. The route and the plane are also drawn on the map
      until the plane has flown off it.
    - **F** jumps. Anyone still on board at the end of the route is dropped there.
-3. **The jump.** Third person all the way down, whatever the player's view setting.
-   - **Free fall:** 22.5 m/s down (half a real skydiver's, for more time to pick a spot),
-     lying flat and drifting forward at 8 m/s, the way you look. The keys manoeuvre, and the
-     body shows it (everyone sees it):
-     - **W** tracks: tilted forward with the arms down the sides, 30 m/s forward.
-     - **W and Shift** dive: steeper, 40 m/s forward and 32 m/s down.
-     - **Shift** plummets: head down, 50 m/s straight down.
-     - **S** brakes: tilted back, arms and legs spread, hardly any forward.
-     - **A, D** roll and drift that way.
-   - **F again** opens the parachute; it opens by itself 150 m above the ground otherwise.
-     The body first comes back to neutral (level, no keys), then the canopy opens, you swing
-     upright and your hands go up to grip the lines. Everyone sees the canopy above you.
-   - **Under the canopy:** 6 m/s down, gliding forward at 6 m/s, the jumper swinging under the
-     canopy as it tilts. **W** lets the canopy lead (12 m/s), **S** holds it back (hardly any
-     forward), **Shift** sinks faster (12 m/s), **A, D** bank it and turn that way: hold them
-     and you spiral down.
-   - **The camera:** in free fall it tilts with you, pulls back while you manoeuvre (further
-     in the dive) and shakes in the wind, with wisps streaming past, more the faster you go.
-     Under the canopy it moves 10 m out and up, looking down on you, and turns with you.
-   - **The animations** are the game's own, tilted, bent and blended by a player animation
-     graph of the mod's own (a second pbo in the mod, made from the game's at every build:
-     `tools/make_anims.py`; the arm and finger poses are solved from bones measured in game,
-     `tools/solve_arms.py`). A mod that replaces the player animation graph too (Survivor
-     Animations, say) can't run beside it.
-   - **The pack:** a black assault bag sits on your back from the jump until you land.
-   - **Landing:** about 1.5 m above whatever is under you (the ground, a roof, a car, a rock;
-     not a tree), the game's own fall takes over and lands you. Nobody can be
-     hurt from the jump until 3 seconds after landing.
+3. **The jump** is the [Parachutes](https://github.com/jasonuithol/DayZParachutes) mod's,
+   taken out of this one: a long free fall you can fly (W, S, A, D, Shift), F again to open
+   the parachute (it opens by itself 150 m above the ground otherwise), a canopy to steer
+   down, and no damage from the jump. Its README has the details. The HUD tells you to
+   press F, then how to steer. The parachute on your back is yours to keep: wear it and
+   fall from more than 12 m (off a tower block, a crane) and you're flying again (nothing
+   fits in it, so a backpack means taking it off). No dives in the lobby or while watching
+   (`PC_AllowDiving`).
 4. **Game.** The circle goes round the same three steps, circle after circle:
    - **Cooldown:** nobody knows where the next circle is. At the start of a round no circle is
      shown and the whole map is safe; after that, the circle you're in is white.
@@ -190,6 +170,9 @@ decided once a round, building by building:
 - **Light:** once 100,000 things are out at once (`lootItemCap`), buildings reached after that
   get 1 to 4 of the things below instead, one per loot spot, and nothing on the roof.
 
+A backpack is a Parachute 1 time in 8 (with Parachutes' `manualDiving` on, its default),
+for anyone who swapped theirs for a bag and wants to dive off a roof again.
+
 Loot more than 100 m outside the circle (`lootClearBeyond`) is deleted as the circle shrinks
 (not while the whole map is safe, nor once the storm is everywhere); anything someone carries
 or is inside something else (a backpack, a car) stays. The rest goes when the round ends.
@@ -218,14 +201,12 @@ magazines. With a fuller spare already, or no ammo for it, reload works as usual
 
 - `BattleDayZ/`: the mod, loaded on the server and on clients.
   - `3_Game`: the state the server sends each player every second (and where the circle is
-    between updates), the jump and steering messages, and where the plane is.
+    between updates), the jump message, and where the plane is.
   - `4_World`:
-    - the jump and the parachute (`BR_Chute.c`): a script command, run identically on the
-      server and every client
     - the view from the plane (`BR_PlaneCamera.c`), which borrows the unconscious camera's slot
     - a hook that lets the clean-up find supply crates (`BR_Crates.c`)
     - cars spawned with only part of a tank (`BR_CarScript.c`)
-  - `data/`: the parachute and storm wall models, their textures and materials. All of these
+  - `data/`: the storm wall and stone apple models, their textures and materials. All of these
     are generated: don't edit them by hand (except the `.rvmat` files).
   - `5_Mission`: the round itself (`BR_Round.c`), the plane (`BR_Flight.c`), loot, cars and
     supply drops (`BR_Loot.c`), the settings (`BR_Settings.c`), the client HUD, the storm's
@@ -252,22 +233,18 @@ magazines. With a fuller spare already, or no ammo for it, reload works as usual
 - `tools/make_lobby.py`: copies a place from one map into a lobby file for another
   (`lobbies/<name>.json` in that mission), read from the game's own map files with
   DayZ3dMap. A map's own places don't need it: the server copies those itself.
-- The parachute, built the same way as the Molotov mod's model:
-  - `blender/build_parachute.py` builds the model, `models/parachute.blend` and the preview
-    renders in `models/`.
-  - `tools/make_parachute_textures.py` makes the textures (sources in `textures/`).
-  - `tools/parachute_layout.py` holds the shape, shared by both.
-  - These need Blender 4.2 with the Arma 3 Object Builder add-on, Pillow, GE-Proton and
-    DayZ Tools (ImageToPAA, Binarize).
-- The storm wall, the same way: `blender/build_stormwall.py` builds one 10 m × 40 m panel,
+- The storm wall, built the same way as the Molotov mod's model: `blender/build_stormwall.py` builds one 10 m × 40 m panel,
   seen from both sides, with no collision or shadow. `tools/make_stormwall_texture.py` makes
   its see-through texture (source in `textures/`). Its glow is in `data/stormwall.rvmat`.
 - The stone apple on the lobby fountain, the same way: `blender/build_stoneapple.py`, 0.45 m
   across, no collision, in the game's limestone (`data/stoneapple.rvmat`).
-  `model.cfg` is shared, and `build_parachute.py` writes it.
+  `data/model.cfg` has a class for each model (kept by hand).
+- These need Blender 4.2 with the Arma 3 Object Builder add-on, Pillow, GE-Proton and DayZ
+  Tools (ImageToPAA, Binarize).
 - `tools/build.sh`: stages the mod in `build/BattleDayZ`, with the model binarized.
 
 **Mods it needs:**
+- Parachutes (`~/Projects/DayZParachutes`): the jump. Loaded before BattleDayZ.
 - From Expansion (the planes, supply drops, the map on M, server markers, notifications):
   CF, Dabs Framework, DayZ-Expansion-Licensed, -Core, -Navigation and -Missions.
 - DayZ-Expansion-Vehicles, for the Land Rover.
@@ -292,7 +269,7 @@ Run `tools/build.sh` after any change to the mod, scripts included, before start
 server.
 
 ```bash
-tools/build.sh                     # in this repo: stage the mod
+tools/build.sh                     # in this repo: stage the mod (and Parachutes' own, in its repo)
 cd ~/Projects/DayZMissions
 tools/test.sh battleroyale.nasdara         # headless check, prints [BRTest] lines, about a minute
 tools/run_server.sh battleroyale.nasdara   # local server (or .chernarusplus, .enoch)
@@ -328,12 +305,8 @@ lobby`).
 
 ## Known limits
 
-- **Other players' steering:** only the jumper's own game and the server know their steering
-  keys, so other players may see a steering jumper corrected now and then.
-- **No hands-up pose under the parachute:** gestures don't play while the jump controls the
-  character.
 - **Test bots stand still:** they're only there to win or lose against.
 - **The storm wall is local to each player:** only the stretch near you is there, and other
   players see their own.
-- **Diagnostic logging:** the parachute's log every 2 s, the jump's every second and the
-  client's heartbeat are off. `BR_Debug.LOG` in `BR_Common.c` turns them back on.
+- **Diagnostic logging:** the client's heartbeat is off. `BR_Debug.LOG` in `BR_Common.c`
+  turns it back on (the jump's own is `PC_Debug.LOG`, in Parachutes).

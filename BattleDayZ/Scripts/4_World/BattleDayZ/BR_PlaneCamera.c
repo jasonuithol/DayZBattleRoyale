@@ -111,3 +111,15 @@ modded class DayZPlayerCameras
 		return super.OnCameraChange(pPlayer, pFrom, pTo);
 	}
 }
+
+// the plane's camera mode while riding it or watching a player (the jump's third person is
+// the Parachutes mod's, under this)
+modded class PlayerBase
+{
+	override int CameraHandler(int pCameraMode)
+	{
+		if (GetGame().GetPlayer() == this && (BR_Plane.s_View || BR_Watch.s_On))
+			return DayZPlayerCameras.DAYZCAMERA_1ST_UNCONSCIOUS;
+		return super.CameraHandler(pCameraMode);
+	}
+}

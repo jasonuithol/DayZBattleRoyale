@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.0 - 2026-11-30
+
+- **The jump is its own mod now: Parachutes**, which BattleDayZ needs (players too). Free
+  fall, F to open the parachute, the canopy, the camera and the animation graph that tilts
+  the jumper all moved there, unchanged in the air.
+- **You keep your parachute:** the pack on your back from the jump is a real Parachute now,
+  and stays after landing. Wear it and fall from more than 12 m (off a tower block, a
+  crane) and it opens again. Nothing fits in it; to wear a backpack, take it off. Not in
+  the lobby: the round's kit has none, and nobody dives off the lobby's edge.
+- **Parachutes as loot:** 1 backpack in 8 is a Parachute, for one swapped for a bag
+  (with Parachutes' `manualDiving` on, its default).
+
 ## 0.7.1 - 2026-11-21
 
 - **Apples in the lobby:** a dozen lying about at all times, to throw at each other (nobody

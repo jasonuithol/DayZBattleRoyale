@@ -1,8 +1,8 @@
 // Shared by server and client: the round phases, the state the server sends every second,
 // and the jump request going the other way.
 
-// The periodic diagnostic logging (the parachute every 2 s, the jump every second, the
-// client's heartbeat): on only while chasing a problem. One-line event logs stay on.
+// The periodic diagnostic logging (the client's heartbeat; the jump's own is the Parachutes
+// mod's PC_Debug): on only while chasing a problem. One-line event logs stay on.
 class BR_Debug
 {
 	static const bool LOG = false;
@@ -298,47 +298,6 @@ class BR_Client
 	}
 }
 
-// Steering the jump with the movement keys. A script command gets no movement from the game's
-// input controller (it reads zero), so the jumper's own game reads the keys itself and sends
-// them to the server; both run the parachute with the same value (x right, z forward, -1..1).
-class BR_Steer
-{
-	static const int RPC = 1112670211;
-	static vector s_Local;                                         // client: this player's keys (x right, y shift, z forward)
-	static ref map<string, vector> s_Server = new map<string, vector>(); // server: by player id
-	static vector s_Sent;
-	static float s_SentAt;
-
-	// client, every frame while jumping
-	static void Update()
-	{
-		UAInputAPI api = GetUApi();
-		float forward = api.GetInputByName("UAMoveForward").LocalValue() - api.GetInputByName("UAMoveBack").LocalValue();
-		float right = api.GetInputByName("UAMoveRight").LocalValue() - api.GetInputByName("UAMoveLeft").LocalValue();
-		float fast = 0; // shift (sprint): the middle of the three, up and down having no key
-		if (api.GetInputByName("UATurbo").LocalValue() > 0)
-			fast = 1;
-		s_Local = Vector(Math.Clamp(right, -1, 1), fast, Math.Clamp(forward, -1, 1));
-		float now = GetGame().GetTickTime();
-		if (vector.Distance(s_Local, s_Sent) > 0.05 || now - s_SentAt > 0.5)
-		{
-			s_Sent = s_Local;
-			s_SentAt = now;
-			ScriptRPC rpc = new ScriptRPC();
-			rpc.Write(s_Local);
-			rpc.Send(null, RPC, false, null);
-		}
-	}
-
-	static vector ForPlayer(string id)
-	{
-		vector v;
-		if (s_Server.Find(id, v))
-			return v;
-		return vector.Zero;
-	}
-}
-
 // Client: watching another player after being knocked out (the server holds this player's own
 // character, out of sight, above them, so this game has them and what's round them). The camera
 // follows them (BR_PlaneCamera.c), by their network id once this game has them.
@@ -453,13 +412,6 @@ modded class DayZGame
 					BR_Watch.Seen(state);
 				}
 			}
-			return;
-		}
-		if (rpc_type == BR_Steer.RPC)
-		{
-			vector steer;
-			if (IsServer() && sender && ctx.Read(steer))
-				BR_Steer.s_Server.Set(sender.GetId(), steer);
 			return;
 		}
 		if (rpc_type == BR_State.RPC_BOARDED)

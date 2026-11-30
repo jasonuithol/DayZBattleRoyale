@@ -84,6 +84,7 @@ class BR_Loot
 		all.InsertAll(s_Helmets);
 		all.InsertAll(s_Vests);
 		all.InsertAll(s_Backpacks);
+		all.Insert(PlayerBase.PC_PARACHUTE);
 		all.InsertAll(s_Attachments);
 		all.Insert("BandageDressing");
 		all.Insert("Morphine");
@@ -164,6 +165,16 @@ class BR_Loot
 		return tiers[2];
 	}
 
+	// a backpack at its usual tiers or, with the Parachutes mod's manualDiving on (you need a
+	// parachute to dive off a roof), now and then a parachute, for one swapped for a bag
+	static const int PARACHUTE_IN = 8; // 1 backpack in this many
+	static string Backpack()
+	{
+		if (PC_Settings.Get().manualDiving && Math.RandomInt(0, PARACHUTE_IN) == 0)
+			return PlayerBase.PC_PARACHUTE;
+		return Tiered(s_Backpacks);
+	}
+
 	static void Pile(vector pos, array<Object> spawned)
 	{
 		Init();
@@ -175,7 +186,7 @@ class BR_Loot
 		else if (roll < 45)
 			Item(Tiered(s_Vests), pos, spawned);
 		else if (roll < 55)
-			Item(Tiered(s_Backpacks), pos, spawned);
+			Item(Backpack(), pos, spawned);
 		else if (roll < 65)
 			WithBattery(Item(s_Attachments.GetRandomElement(), pos, spawned));
 		else if (roll < 71)
@@ -220,7 +231,7 @@ class BR_Loot
 	{
 		int roll = Math.RandomInt(0, 4);
 		if (roll == 0)
-			Item(Tiered(s_Backpacks), pos, spawned);
+			Item(Backpack(), pos, spawned);
 		else if (roll == 1)
 			WithBattery(Item(s_Attachments.GetRandomElement(), pos, spawned));
 		else if (roll == 2)
@@ -284,7 +295,7 @@ class BR_Loot
 		for (i = 0; i < ARMOURY_HELMETS; i++)
 			Item(Tiered(s_Helmets), points.Next(), spawned);
 		for (i = 0; i < ARMOURY_BACKPACKS; i++)
-			Item(Tiered(s_Backpacks), points.Next(), spawned);
+			Item(Backpack(), points.Next(), spawned);
 		for (i = 0; i < ARMOURY_MEDICAL; i++)
 			Medical(points.Next(), spawned);
 		for (i = 0; i < ARMOURY_GRENADES; i++)
@@ -484,7 +495,7 @@ class BR_Loot
 		WeaponPile(s_Weapons.GetRandomElement(), spot, spawned);
 		Item(Tiered(s_Vests), OnFloor(spot + "0.7 0 0"), spawned);
 		Item(Tiered(s_Helmets), OnFloor(spot + "-0.7 0 0"), spawned);
-		Item(Tiered(s_Backpacks), OnFloor(spot + "0 0 0.8"), spawned);
+		Item(Backpack(), OnFloor(spot + "0 0 0.8"), spawned);
 	}
 
 	static Object FindBuilding(string type, vector pos)

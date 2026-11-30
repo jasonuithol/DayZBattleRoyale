@@ -4,12 +4,11 @@
 # materials are copied through as they are. DayZMissions' tools/build_mod.py packs and
 # signs build/BattleDayZ as @BattleDayZ (~/Projects/DayZMissions/mods/BattleDayZ).
 #
-#   tools/make_parachute_textures.py                         # after changing the texture
-#   blender --background --python blender/build_parachute.py # after changing the model
+#   blender --background --python blender/build_stormwall.py   # after changing a model
 #   tools/build.sh
 #
-# The staged mod also gets pbos/battledayz_anims: the game's player animation graph with the
-# jump's tilt added (tools/make_anims.py), packed as a pbo of its own.
+# The jump (free fall, the parachute and the player animation graph that tilts the jumper)
+# is the Parachutes mod's (~/Projects/DayZParachutes), which BattleDayZ needs.
 #
 # Binarize runs under GE-Proton in its own prefix (shared with img2paa.sh; never the DayZ
 # Tools prefix in compatdata/). It scans its whole drive for addons, so the source gets a
@@ -49,8 +48,6 @@ fi
 rm -rf "$STAGE"
 cp -r "$ROOT/$MOD" "$STAGE"
 find "$STAGE" -name model.cfg -delete   # baked into the binarized models
-# the player's animation graph with the jump's tilt, from this game's own (its own pbo)
-python3 "$ROOT/tools/make_anims.py" "$STAGE/pbos/battledayz_anims" >/dev/null
 while IFS= read -r -d '' src; do
 	rel="${src#"$ROOT/$MOD/"}"
 	out="$WORK/O/$MOD/$rel"

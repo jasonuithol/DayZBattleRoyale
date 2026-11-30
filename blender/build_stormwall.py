@@ -15,7 +15,7 @@ Axes: Blender X/Y/Z = game X/Z/Y. The panel runs along X, WIDTH m centred on the
 rises HEIGHT m from it (the origin is at the bottom edge, the ground line). It faces +-Y,
 game +-Z: towards and away from the circle's middle. The texture (stormwall_ca.paa, from
 tools/make_stormwall_texture.py) fills it once: v 0 at the ground, 1 at the top.
-model.cfg's class stormwall is written by build_parachute.py (the file is shared).
+model.cfg (BattleDayZ/data/model.cfg, kept by hand) has its class stormwall.
 """
 
 import os
